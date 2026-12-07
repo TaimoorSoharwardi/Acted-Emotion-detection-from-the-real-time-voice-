@@ -1,0 +1,19 @@
+# Python cache
+__pycache__/
+*.py[cod]
+*$py.class
+.ipynb_checkpoints/
+
+# Virtual environments
+.venv/
+venv/
+env/
+
+# Large pretrained HuggingFace weights (downloaded automatically or stored locally)
+pretrained_models/
+
+# Audio dataset
+dataset/
+
+# Cached extracted feature matrix
+artifacts/feature_cache_3bb.npz

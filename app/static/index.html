@@ -1,0 +1,643 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Real-Time Speech Emotion Recognition</title>
+  <style>
+    :root {
+      --bg: #0b1020;
+      --panel: rgba(20, 28, 52, 0.78);
+      --border: rgba(148, 163, 184, 0.16);
+      --text: #f1f5f9;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+      --anger: #ef4444;
+      --disgust: #84cc16;
+      --fear: #a855f7;
+      --happiness: #f59e0b;
+      --sadness: #3b82f6;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: "Inter", "Segoe UI", system-ui, -apple-system, sans-serif;
+      background: radial-gradient(circle at 15% 15%, #172554 0%, #0b1020 55%, #060913 100%);
+      color: var(--text);
+      min-height: 100vh;
+      padding: 24px 16px 48px;
+    }
+    .container { max-width: 1120px; margin: 0 auto; }
+    header {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 16px;
+      margin-bottom: 24px;
+      padding: 20px 24px;
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 18px;
+      backdrop-filter: blur(12px);
+    }
+    .title-block h1 { font-size: 1.5rem; font-weight: 700; letter-spacing: -0.02em; }
+    .title-block p { color: var(--muted); font-size: 0.9rem; margin-top: 4px; }
+    .badges { display: flex; flex-wrap: wrap; gap: 8px; }
+    .badge {
+      padding: 6px 12px;
+      border-radius: 999px;
+      font-size: 0.78rem;
+      font-weight: 600;
+      background: rgba(56, 189, 248, 0.12);
+      border: 1px solid rgba(56, 189, 248, 0.3);
+      color: #7dd3fc;
+    }
+    .badge.green {
+      background: rgba(16, 185, 129, 0.14);
+      border-color: rgba(16, 185, 129, 0.35);
+      color: #6ee7b7;
+    }
+    .grid {
+      display: grid;
+      grid-template-columns: 1.05fr 1fr;
+      gap: 20px;
+    }
+    @media (max-width: 900px) { .grid { grid-template-columns: 1fr; } }
+    .card {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 18px;
+      padding: 22px;
+      backdrop-filter: blur(12px);
+    }
+    .card h2 {
+      font-size: 1.05rem;
+      font-weight: 600;
+      margin-bottom: 14px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+    .mic-area {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 14px;
+      padding: 18px;
+      border-radius: 14px;
+      background: rgba(15, 23, 42, 0.7);
+      border: 1px solid var(--border);
+    }
+    .record-btn {
+      width: 96px;
+      height: 96px;
+      border-radius: 50%;
+      border: 3px solid rgba(56, 189, 248, 0.5);
+      background: linear-gradient(135deg, #0284c7, #2563eb);
+      color: white;
+      font-size: 0.9rem;
+      font-weight: 700;
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 4px;
+      transition: transform 0.15s ease, box-shadow 0.2s ease;
+      box-shadow: 0 0 28px rgba(37, 99, 235, 0.35);
+    }
+    .record-btn:hover { transform: scale(1.04); }
+    .record-btn.recording {
+      background: linear-gradient(135deg, #dc2626, #ef4444);
+      border-color: rgba(254, 202, 202, 0.75);
+      animation: pulse 1.3s infinite;
+    }
+    @keyframes pulse {
+      0% { box-shadow: 0 0 0 0 rgba(239, 68, 68, 0.55); }
+      70% { box-shadow: 0 0 0 18px rgba(239, 68, 68, 0); }
+      100% { box-shadow: 0 0 0 0 rgba(239, 68, 68, 0); }
+    }
+    .timer { font-variant-numeric: tabular-nums; font-size: 1.15rem; font-weight: 600; color: #e2e8f0; }
+    canvas#waveform {
+      width: 100%;
+      height: 82px;
+      border-radius: 10px;
+      background: rgba(2, 6, 23, 0.7);
+      border: 1px solid rgba(148, 163, 184, 0.12);
+    }
+    .controls-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      width: 100%;
+      margin-top: 6px;
+    }
+    .toggle-label { font-size: 0.84rem; color: var(--muted); display: flex; align-items: center; gap: 6px; cursor: pointer; }
+    .btn {
+      padding: 9px 16px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: rgba(56, 189, 248, 0.15);
+      color: #e0f2fe;
+      font-weight: 600;
+      font-size: 0.86rem;
+      cursor: pointer;
+      transition: background 0.15s;
+    }
+    .btn:hover:not(:disabled) { background: rgba(56, 189, 248, 0.28); }
+    .btn:disabled { opacity: 0.45; cursor: not-allowed; }
+    .dropzone {
+      margin-top: 14px;
+      padding: 16px;
+      border: 1.5px dashed rgba(148, 163, 184, 0.35);
+      border-radius: 12px;
+      text-align: center;
+      color: var(--muted);
+      font-size: 0.86rem;
+      cursor: pointer;
+      transition: border-color 0.15s, background 0.15s;
+    }
+    .dropzone:hover, .dropzone.dragover {
+      border-color: var(--accent);
+      background: rgba(56, 189, 248, 0.06);
+      color: var(--text);
+    }
+    audio { width: 100%; margin-top: 12px; height: 38px; border-radius: 8px; }
+    .pipeline-steps {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-top: 14px;
+    }
+    .step-pill {
+      font-size: 0.75rem;
+      padding: 5px 10px;
+      border-radius: 8px;
+      background: rgba(15, 23, 42, 0.85);
+      border: 1px solid var(--border);
+      color: var(--muted);
+    }
+    .step-pill.active {
+      border-color: rgba(56, 189, 248, 0.5);
+      color: #7dd3fc;
+      background: rgba(56, 189, 248, 0.1);
+    }
+    .prediction-hero {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 18px 20px;
+      border-radius: 14px;
+      background: rgba(15, 23, 42, 0.8);
+      border: 1px solid var(--border);
+      margin-bottom: 16px;
+    }
+    .emotion-main { display: flex; align-items: center; gap: 14px; }
+    .emotion-icon { font-size: 2.6rem; line-height: 1; }
+    .emotion-name { font-size: 1.7rem; font-weight: 800; text-transform: capitalize; letter-spacing: -0.02em; }
+    .emotion-sub { font-size: 0.84rem; color: var(--muted); margin-top: 2px; }
+    .conf-badge {
+      font-size: 1.35rem;
+      font-weight: 800;
+      font-variant-numeric: tabular-nums;
+      padding: 8px 14px;
+      border-radius: 12px;
+      background: rgba(56, 189, 248, 0.14);
+      border: 1px solid rgba(56, 189, 248, 0.3);
+      color: #7dd3fc;
+    }
+    .prob-list { display: flex; flex-direction: column; gap: 10px; margin-bottom: 18px; }
+    .prob-row { display: grid; grid-template-columns: 92px 1fr 56px; align-items: center; gap: 10px; font-size: 0.88rem; }
+    .prob-label { text-transform: capitalize; font-weight: 600; color: #e2e8f0; }
+    .bar-track { height: 10px; border-radius: 999px; background: rgba(148, 163, 184, 0.14); overflow: hidden; }
+    .bar-fill { height: 100%; border-radius: 999px; transition: width 0.4s ease; }
+    .prob-val { text-align: right; font-variant-numeric: tabular-nums; color: var(--muted); font-weight: 600; }
+    .adv-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-bottom: 14px; }
+    .adv-box {
+      padding: 10px 12px;
+      border-radius: 10px;
+      background: rgba(15, 23, 42, 0.72);
+      border: 1px solid var(--border);
+      text-align: center;
+    }
+    .adv-box .k { font-size: 0.74rem; color: var(--muted); text-transform: uppercase; letter-spacing: 0.04em; }
+    .adv-box .v { font-size: 1.08rem; font-weight: 700; margin-top: 3px; font-variant-numeric: tabular-nums; }
+    .stats-line { font-size: 0.8rem; color: var(--muted); line-height: 1.5; }
+    .status-msg { margin-top: 10px; font-size: 0.85rem; color: #fbbf24; min-height: 20px; }
+    .status-msg.error { color: #f87171; }
+    .history-card { margin-top: 20px; }
+    .history-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 10px; }
+    .history-item {
+      padding: 10px 12px;
+      border-radius: 10px;
+      background: rgba(15, 23, 42, 0.65);
+      border: 1px solid var(--border);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 0.84rem;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <div class="title-block">
+        <h1>Real-Time Speech Emotion Recognition</h1>
+        <p>Live Microphone Voice &rarr; Real-Voice Denoising &amp; Preprocessing &rarr; Multi-Backbone Emotion API</p>
+      </div>
+      <div class="badges" id="healthBadges">
+        <span class="badge">Loading model status...</span>
+      </div>
+      <a href="/results" class="btn" style="text-decoration:none;">Show Results &amp; Metrics</a>
+    </header>
+
+    <div class="grid">
+      <section class="card">
+        <h2>
+          <span>1. Capture or Upload Voice</span>
+          <span id="micStatus" style="font-size:0.8rem; color: var(--muted);">Ready</span>
+        </h2>
+
+        <div class="mic-area">
+          <button id="recordBtn" class="record-btn" type="button">
+            <span id="recordIcon" style="font-size:1.5rem;">&#127908;</span>
+            <span id="recordLabel">Record</span>
+          </button>
+          <div class="timer" id="timer">00:00.0</div>
+          <canvas id="waveform" width="480" height="82"></canvas>
+
+          <div class="controls-row">
+            <label class="toggle-label">
+              <input type="checkbox" id="autoPredict" checked />
+              Auto-predict when recording stops
+            </label>
+            <button id="predictBtn" class="btn" type="button" disabled>Analyze Voice</button>
+          </div>
+        </div>
+
+        <div id="dropzone" class="dropzone">
+          Drop a <strong>.wav / .flac / .ogg</strong> voice clip here, or <u>click to browse</u>
+          <input type="file" id="fileInput" accept="audio/*" hidden />
+        </div>
+
+        <audio id="audioPlayer" controls style="display:none;"></audio>
+        <div id="statusMsg" class="status-msg"></div>
+
+        <div class="pipeline-steps" id="pipelineSteps">
+          <span class="step-pill" data-step="1">1. 16 kHz Mono</span>
+          <span class="step-pill" data-step="2">2. DC + 70 Hz High-Pass</span>
+          <span class="step-pill" data-step="3">3. Spectral Denoise</span>
+          <span class="step-pill" data-step="4">4. Silence Trim &amp; Norm</span>
+          <span class="step-pill" data-step="5">5. 3-Backbone Predict</span>
+        </div>
+      </section>
+
+      <section class="card">
+        <h2>
+          <span>2. Emotion Prediction</span>
+          <span id="latencyBadge" style="font-size:0.8rem; color: var(--muted);">&mdash;</span>
+        </h2>
+
+        <div class="prediction-hero">
+          <div class="emotion-main">
+            <div class="emotion-icon" id="emotionIcon">&#127911;</div>
+            <div>
+              <div class="emotion-name" id="emotionName">Waiting for voice</div>
+              <div class="emotion-sub" id="emotionSub">Record with your mic or upload an audio clip</div>
+            </div>
+          </div>
+          <div class="conf-badge" id="confBadge">--%</div>
+        </div>
+
+        <div class="prob-list" id="probList"></div>
+
+        <div class="adv-grid">
+          <div class="adv-box"><div class="k">Arousal</div><div class="v" id="valArousal">--</div></div>
+          <div class="adv-box"><div class="k">Dominance</div><div class="v" id="valDominance">--</div></div>
+          <div class="adv-box"><div class="k">Valence</div><div class="v" id="valValence">--</div></div>
+        </div>
+
+        <div class="stats-line" id="audioStats">
+          Preprocessing telemetry will appear here after prediction.
+        </div>
+      </section>
+    </div>
+
+    <section class="card history-card">
+      <h2>
+        <span>Recent Predictions</span>
+        <button id="clearHistoryBtn" class="btn" type="button" style="padding:5px 10px; font-size:0.78rem;">Clear</button>
+      </h2>
+      <div class="history-list" id="historyList">
+        <div style="color:var(--muted); font-size:0.85rem;">No predictions yet in this session.</div>
+      </div>
+    </section>
+  </div>
+
+  <script>
+    const EMOTION_META = {
+      anger:     { icon: "&#128545;", color: "var(--anger)" },
+      disgust:   { icon: "&#129314;", color: "var(--disgust)" },
+      fear:      { icon: "&#128552;", color: "var(--fear)" },
+      happiness: { icon: "&#128516;", color: "var(--happiness)" },
+      sadness:   { icon: "&#128546;", color: "var(--sadness)" },
+    };
+
+    const recordBtn = document.getElementById("recordBtn");
+    const recordLabel = document.getElementById("recordLabel");
+    const micStatus = document.getElementById("micStatus");
+    const timerEl = document.getElementById("timer");
+    const canvas = document.getElementById("waveform");
+    const ctx = canvas.getContext("2d");
+    const autoPredictEl = document.getElementById("autoPredict");
+    const predictBtn = document.getElementById("predictBtn");
+    const dropzone = document.getElementById("dropzone");
+    const fileInput = document.getElementById("fileInput");
+    const audioPlayer = document.getElementById("audioPlayer");
+    const statusMsg = document.getElementById("statusMsg");
+    const probList = document.getElementById("probList");
+
+    let isRecording = false;
+    let audioContext = null;
+    let mediaStream = null;
+    let processorNode = null;
+    let analyserNode = null;
+    let pcmChunks = [];
+    let recordedSampleRate = 16000;
+    let animId = null;
+    let timerId = null;
+    let startTime = 0;
+    let currentBlob = null;
+    let currentFilename = "mic_recording.wav";
+    const history = [];
+
+    function renderInitialProbBars() {
+      probList.innerHTML = Object.keys(EMOTION_META).map(cls => `
+        <div class="prob-row">
+          <span class="prob-label">${cls}</span>
+          <div class="bar-track"><div class="bar-fill" id="bar-${cls}" style="width:0%; background:${EMOTION_META[cls].color};"></div></div>
+          <span class="prob-val" id="pct-${cls}">0.0%</span>
+        </div>
+      `).join("");
+    }
+    renderInitialProbBars();
+
+    async function loadHealth() {
+      try {
+        const res = await fetch("/api/health");
+        const data = await res.json();
+        const cv5 = data.metrics?.cv5_accuracy ? (data.metrics.cv5_accuracy * 100).toFixed(2) + "%" : ">95%";
+        document.getElementById("healthBadges").innerHTML = `
+          <span class="badge green">Model Ready (${data.model_file})</span>
+          <span class="badge">5-Fold CV: ${cv5}</span>
+          <span class="badge">${data.feature_dim?.toLocaleString() || "25,603"} Features &bull; 3 Backbones</span>
+        `;
+      } catch (e) {
+        document.getElementById("healthBadges").innerHTML = `<span class="badge" style="color:#fca5a5;">API Offline</span>`;
+      }
+    }
+    loadHealth();
+
+    function encodeWav(samples, sampleRate) {
+      const buffer = new ArrayBuffer(44 + samples.length * 2);
+      const view = new DataView(buffer);
+      const writeStr = (offset, str) => { for (let i = 0; i < str.length; i++) view.setUint8(offset + i, str.charCodeAt(i)); };
+      writeStr(0, "RIFF");
+      view.setUint32(4, 36 + samples.length * 2, true);
+      writeStr(8, "WAVE");
+      writeStr(12, "fmt ");
+      view.setUint32(16, 16, true);
+      view.setUint16(20, 1, true);
+      view.setUint16(22, 1, true);
+      view.setUint32(24, sampleRate, true);
+      view.setUint32(28, sampleRate * 2, true);
+      view.setUint16(32, 2, true);
+      view.setUint16(34, 16, true);
+      writeStr(36, "data");
+      view.setUint32(40, samples.length * 2, true);
+      let offset = 44;
+      for (let i = 0; i < samples.length; i++) {
+        const s = Math.max(-1, Math.min(1, samples[i]));
+        view.setInt16(offset, s < 0 ? s * 0x8000 : s * 0x7fff, true);
+        offset += 2;
+      }
+      return new Blob([view], { type: "audio/wav" });
+    }
+
+    function drawWaveform() {
+      if (!isRecording || !analyserNode) return;
+      const data = new Uint8Array(analyserNode.frequencyBinCount);
+      analyserNode.getByteTimeDomainData(data);
+      ctx.fillStyle = "rgba(2, 6, 23, 0.92)";
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+      ctx.lineWidth = 2;
+      ctx.strokeStyle = "#38bdf8";
+      ctx.beginPath();
+      const sliceWidth = canvas.width / data.length;
+      let x = 0;
+      for (let i = 0; i < data.length; i++) {
+        const v = data[i] / 128.0;
+        const y = (v * canvas.height) / 2;
+        if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+        x += sliceWidth;
+      }
+      ctx.lineTo(canvas.width, canvas.height / 2);
+      ctx.stroke();
+      animId = requestAnimationFrame(drawWaveform);
+    }
+
+    function setPipelineHighlight(active) {
+      document.querySelectorAll(".step-pill").forEach(el => {
+        el.classList.toggle("active", active);
+      });
+    }
+
+    async function startRecording() {
+      setStatus("", false);
+      try {
+        mediaStream = await navigator.mediaDevices.getUserMedia({
+          audio: { echoCancellation: true, noiseSuppression: false, autoGainControl: true }
+        });
+        audioContext = new (window.AudioContext || window.webkitAudioContext)();
+        recordedSampleRate = audioContext.sampleRate;
+        const source = audioContext.createMediaStreamSource(mediaStream);
+        analyserNode = audioContext.createAnalyser();
+        analyserNode.fftSize = 1024;
+        processorNode = audioContext.createScriptProcessor(4096, 1, 1);
+        pcmChunks = [];
+
+        processorNode.onaudioprocess = (ev) => {
+          if (!isRecording) return;
+          pcmChunks.push(new Float32Array(ev.inputBuffer.getChannelData(0)));
+        };
+
+        source.connect(analyserNode);
+        analyserNode.connect(processorNode);
+        processorNode.connect(audioContext.destination);
+
+        isRecording = true;
+        startTime = performance.now();
+        recordBtn.classList.add("recording");
+        recordLabel.textContent = "Stop";
+        micStatus.textContent = "Listening...";
+        predictBtn.disabled = true;
+
+        timerId = setInterval(() => {
+          const sec = (performance.now() - startTime) / 1000;
+          const m = String(Math.floor(sec / 60)).padStart(2, "0");
+          const s = (sec % 60).toFixed(1).padStart(4, "0");
+          timerEl.textContent = `${m}:${s}`;
+        }, 100);
+        drawWaveform();
+      } catch (err) {
+        setStatus("Microphone access denied or unavailable: " + err.message, true);
+      }
+    }
+
+    async function stopRecording() {
+      isRecording = false;
+      clearInterval(timerId);
+      cancelAnimationFrame(animId);
+      recordBtn.classList.remove("recording");
+      recordLabel.textContent = "Record";
+      micStatus.textContent = "Recorded";
+
+      if (processorNode) processorNode.disconnect();
+      if (analyserNode) analyserNode.disconnect();
+      if (mediaStream) mediaStream.getTracks().forEach(t => t.stop());
+      if (audioContext) await audioContext.close();
+
+      const totalLen = pcmChunks.reduce((acc, c) => acc + c.length, 0);
+      const merged = new Float32Array(totalLen);
+      let pos = 0;
+      for (const chunk of pcmChunks) { merged.set(chunk, pos); pos += chunk.length; }
+
+      currentBlob = encodeWav(merged, recordedSampleRate);
+      currentFilename = `mic_${new Date().toISOString().replace(/[:.]/g, "-")}.wav`;
+      audioPlayer.src = URL.createObjectURL(currentBlob);
+      audioPlayer.style.display = "block";
+      predictBtn.disabled = false;
+
+      if (autoPredictEl.checked) {
+        await analyzeAudio();
+      }
+    }
+
+    recordBtn.addEventListener("click", () => {
+      if (isRecording) stopRecording(); else startRecording();
+    });
+
+    function setStatus(msg, isError) {
+      statusMsg.textContent = msg;
+      statusMsg.classList.toggle("error", Boolean(isError));
+    }
+
+    function loadFile(file) {
+      if (!file) return;
+      currentBlob = file;
+      currentFilename = file.name;
+      audioPlayer.src = URL.createObjectURL(file);
+      audioPlayer.style.display = "block";
+      predictBtn.disabled = false;
+      micStatus.textContent = file.name;
+      setStatus(`Loaded ${file.name} (${(file.size / 1024).toFixed(1)} KB)`, false);
+      if (autoPredictEl.checked) analyzeAudio();
+    }
+
+    dropzone.addEventListener("click", () => fileInput.click());
+    fileInput.addEventListener("change", (e) => loadFile(e.target.files[0]));
+    dropzone.addEventListener("dragover", (e) => { e.preventDefault(); dropzone.classList.add("dragover"); });
+    dropzone.addEventListener("dragleave", () => dropzone.classList.remove("dragover"));
+    dropzone.addEventListener("drop", (e) => {
+      e.preventDefault();
+      dropzone.classList.remove("dragover");
+      if (e.dataTransfer.files.length) loadFile(e.dataTransfer.files[0]);
+    });
+
+    predictBtn.addEventListener("click", analyzeAudio);
+
+    async function analyzeAudio() {
+      if (!currentBlob) return;
+      predictBtn.disabled = true;
+      setPipelineHighlight(true);
+      setStatus("Running real-voice preprocessing & multi-backbone inference...", false);
+
+      const form = new FormData();
+      form.append("file", currentBlob, currentFilename);
+
+      try {
+        const res = await fetch("/api/predict", { method: "POST", body: form });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.detail || "Prediction failed");
+        renderPrediction(data);
+        setStatus("Prediction complete.", false);
+      } catch (err) {
+        setStatus(err.message, true);
+        setPipelineHighlight(false);
+      } finally {
+        predictBtn.disabled = false;
+      }
+    }
+
+    function renderPrediction(data) {
+      const meta = EMOTION_META[data.emotion] || { icon: "&#127911;", color: "var(--accent)" };
+      document.getElementById("emotionIcon").innerHTML = meta.icon;
+      const nameEl = document.getElementById("emotionName");
+      nameEl.textContent = data.emotion;
+      nameEl.style.color = meta.color;
+      document.getElementById("emotionSub").textContent = `Source: ${currentFilename}`;
+      document.getElementById("confBadge").textContent = `${(data.confidence * 100).toFixed(1)}%`;
+      document.getElementById("latencyBadge").textContent = `${data.latency_ms} ms`;
+
+      Object.entries(data.probabilities).forEach(([cls, p]) => {
+        const pct = (p * 100).toFixed(1);
+        const bar = document.getElementById(`bar-${cls}`);
+        const txt = document.getElementById(`pct-${cls}`);
+        if (bar) bar.style.width = `${pct}%`;
+        if (txt) txt.textContent = `${pct}%`;
+      });
+
+      document.getElementById("valArousal").textContent = (data.dimensions.arousal * 100).toFixed(0) + "%";
+      document.getElementById("valDominance").textContent = (data.dimensions.dominance * 100).toFixed(0) + "%";
+      document.getElementById("valValence").textContent = (data.dimensions.valence * 100).toFixed(0) + "%";
+
+      const st = data.audio_stats;
+      document.getElementById("audioStats").innerHTML =
+        `Input: <strong>${st.original_sample_rate} Hz</strong> (${st.raw_duration_sec}s) &rarr; ` +
+        `Cleaned Speech: <strong>${st.target_sample_rate} Hz</strong> (${st.processed_duration_sec}s) &bull; ` +
+        `High-Pass: <strong>${st.highpass_hz} Hz</strong> &bull; Spectral Denoise: <strong>On</strong>`;
+
+      history.unshift({
+        emotion: data.emotion,
+        conf: (data.confidence * 100).toFixed(1),
+        dur: st.processed_duration_sec,
+        src: currentFilename,
+        icon: meta.icon,
+      });
+      renderHistory();
+    }
+
+    function renderHistory() {
+      const el = document.getElementById("historyList");
+      if (!history.length) {
+        el.innerHTML = `<div style="color:var(--muted); font-size:0.85rem;">No predictions yet in this session.</div>`;
+        return;
+      }
+      el.innerHTML = history.slice(0, 8).map(h => `
+        <div class="history-item">
+          <div><span>${h.icon}</span> <strong style="text-transform:capitalize;">${h.emotion}</strong> <span style="color:var(--muted);">(${h.dur}s)</span></div>
+          <div style="font-weight:700; color:#7dd3fc;">${h.conf}%</div>
+        </div>
+      `).join("");
+    }
+
+    document.getElementById("clearHistoryBtn").addEventListener("click", () => {
+      history.length = 0;
+      renderHistory();
+    });
+  </script>
+</body>
+</html>

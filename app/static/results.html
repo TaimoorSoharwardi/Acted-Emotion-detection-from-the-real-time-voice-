@@ -1,0 +1,214 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Model Evaluation Results — Real-Time SER</title>
+  <style>
+    :root {
+      --bg: #0b1020;
+      --panel: rgba(20, 28, 52, 0.8);
+      --border: rgba(148, 163, 184, 0.18);
+      --text: #f1f5f9;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: "Inter", "Segoe UI", system-ui, -apple-system, sans-serif;
+      background: radial-gradient(circle at 15% 15%, #172554 0%, #0b1020 55%, #060913 100%);
+      color: var(--text);
+      min-height: 100vh;
+      padding: 24px 16px 48px;
+    }
+    .container { max-width: 1180px; margin: 0 auto; }
+    header {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 16px;
+      margin-bottom: 22px;
+      padding: 20px 24px;
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 18px;
+      backdrop-filter: blur(12px);
+    }
+    header h1 { font-size: 1.45rem; font-weight: 700; }
+    header p { color: var(--muted); font-size: 0.9rem; margin-top: 4px; }
+    .btn {
+      padding: 9px 16px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: rgba(56, 189, 248, 0.16);
+      color: #e0f2fe;
+      font-weight: 600;
+      font-size: 0.86rem;
+      text-decoration: none;
+    }
+    .btn:hover { background: rgba(56, 189, 248, 0.28); }
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+      gap: 14px;
+      margin-bottom: 20px;
+    }
+    .kpi {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 16px 18px;
+    }
+    .kpi .k { font-size: 0.78rem; color: var(--muted); text-transform: uppercase; letter-spacing: 0.04em; }
+    .kpi .v { font-size: 1.55rem; font-weight: 800; margin-top: 6px; color: #7dd3fc; font-variant-numeric: tabular-nums; }
+    .kpi.green .v { color: #6ee7b7; }
+    .kpi.amber .v { color: #fcd34d; }
+    .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; margin-bottom: 20px; }
+    @media (max-width: 920px) { .grid-2 { grid-template-columns: 1fr; } }
+    .card {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 18px;
+      padding: 20px 22px;
+      margin-bottom: 20px;
+    }
+    .card h2 { font-size: 1.05rem; font-weight: 600; margin-bottom: 14px; }
+    table { width: 100%; border-collapse: collapse; font-size: 0.9rem; }
+    th, td { padding: 10px 12px; text-align: left; border-bottom: 1px solid rgba(148, 163, 184, 0.14); }
+    th { color: var(--muted); font-size: 0.78rem; text-transform: uppercase; letter-spacing: 0.04em; }
+    td { font-variant-numeric: tabular-nums; }
+    tr.summary-row td { font-weight: 700; color: #7dd3fc; border-top: 1px solid rgba(148, 163, 184, 0.35); }
+    .chart-img {
+      width: 100%;
+      border-radius: 12px;
+      background: #ffffff;
+      padding: 6px;
+      display: block;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <div>
+        <h1>Model Evaluation &amp; Validation Results</h1>
+        <p>5-Fold Stratified Cross-Validation &bull; Real-Time Multi-Backbone Speech Emotion Model</p>
+      </div>
+      <a href="/" class="btn">&larr; Back to Live Voice UI</a>
+    </header>
+
+    <div class="kpi-grid" id="kpiGrid"></div>
+
+    <div class="grid-2">
+      <section class="card" style="margin-bottom:0;">
+        <h2>Per-Class Classification Metrics</h2>
+        <table>
+          <thead>
+            <tr>
+              <th>Emotion</th>
+              <th>Precision</th>
+              <th>Recall</th>
+              <th>F1-Score</th>
+              <th>ROC-AUC</th>
+              <th>Support</th>
+            </tr>
+          </thead>
+          <tbody id="classTableBody"></tbody>
+        </table>
+      </section>
+
+      <section class="card" style="margin-bottom:0;">
+        <h2>5-Fold Validation Accuracy &amp; Validation Loss</h2>
+        <table>
+          <thead>
+            <tr>
+              <th>Fold</th>
+              <th>Train Acc</th>
+              <th>Val Acc</th>
+              <th>Train Loss</th>
+              <th>Val Loss</th>
+            </tr>
+          </thead>
+          <tbody id="foldTableBody"></tbody>
+        </table>
+      </section>
+    </div>
+
+    <div class="grid-2" style="margin-top:20px;">
+      <section class="card" style="margin-bottom:0;">
+        <h2>Confusion Matrix (5-Fold CV)</h2>
+        <img class="chart-img" src="/artifacts/Enhanced_Confusion_Matrix.png" alt="Confusion Matrix" />
+      </section>
+
+      <section class="card" style="margin-bottom:0;">
+        <h2>Multi-Class ROC Curve (One-vs-Rest)</h2>
+        <img class="chart-img" src="/artifacts/ROC_Curve.png" alt="ROC Curve" />
+      </section>
+    </div>
+
+    <section class="card" style="margin-top:20px;">
+      <h2>Validation Accuracy &amp; Validation Log-Loss Curves</h2>
+      <img class="chart-img" src="/artifacts/Val_Acc_Val_Loss.png" alt="Validation Accuracy and Loss" />
+    </section>
+  </div>
+
+  <script>
+    async function loadResults() {
+      const res = await fetch("/api/results");
+      const data = await res.json();
+      const ov = data.overall;
+
+      document.getElementById("kpiGrid").innerHTML = `
+        <div class="kpi green"><div class="k">Val Accuracy (5-Fold)</div><div class="v">${(ov.val_accuracy * 100).toFixed(2)}%</div></div>
+        <div class="kpi amber"><div class="k">Val Loss (Log-Loss)</div><div class="v">${ov.val_loss.toFixed(4)}</div></div>
+        <div class="kpi"><div class="k">Macro Precision</div><div class="v">${(ov.macro_precision * 100).toFixed(2)}%</div></div>
+        <div class="kpi"><div class="k">Macro Recall</div><div class="v">${(ov.macro_recall * 100).toFixed(2)}%</div></div>
+        <div class="kpi"><div class="k">Macro F1-Score</div><div class="v">${(ov.macro_f1 * 100).toFixed(2)}%</div></div>
+        <div class="kpi green"><div class="k">Macro ROC-AUC</div><div class="v">${ov.roc_auc_macro.toFixed(4)}</div></div>
+      `;
+
+      const clsRows = data.per_class.map(r => `
+        <tr>
+          <td style="text-transform:capitalize; font-weight:600;">${r.class}</td>
+          <td>${(r.precision * 100).toFixed(2)}%</td>
+          <td>${(r.recall * 100).toFixed(2)}%</td>
+          <td>${(r.f1_score * 100).toFixed(2)}%</td>
+          <td>${r.roc_auc.toFixed(4)}</td>
+          <td>${r.support}</td>
+        </tr>
+      `).join("") + `
+        <tr class="summary-row">
+          <td>Macro / Total</td>
+          <td>${(ov.macro_precision * 100).toFixed(2)}%</td>
+          <td>${(ov.macro_recall * 100).toFixed(2)}%</td>
+          <td>${(ov.macro_f1 * 100).toFixed(2)}%</td>
+          <td>${ov.roc_auc_macro.toFixed(4)}</td>
+          <td>${ov.n_samples}</td>
+        </tr>
+      `;
+      document.getElementById("classTableBody").innerHTML = clsRows;
+
+      const foldRows = data.fold_metrics.map(f => `
+        <tr>
+          <td>Fold ${f.fold}</td>
+          <td>${(f.train_acc * 100).toFixed(2)}%</td>
+          <td>${(f.val_acc * 100).toFixed(2)}%</td>
+          <td>${f.train_loss.toFixed(4)}</td>
+          <td>${f.val_loss.toFixed(4)}</td>
+        </tr>
+      `).join("") + `
+        <tr class="summary-row">
+          <td>Mean</td>
+          <td>${(ov.train_accuracy * 100).toFixed(2)}%</td>
+          <td>${(ov.val_accuracy * 100).toFixed(2)}%</td>
+          <td>${ov.train_loss.toFixed(4)}</td>
+          <td>${ov.val_loss.toFixed(4)}</td>
+        </tr>
+      `;
+      document.getElementById("foldTableBody").innerHTML = foldRows;
+    }
+    loadResults();
+  </script>
+</body>
+</html>
